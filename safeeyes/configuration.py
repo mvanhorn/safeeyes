@@ -83,11 +83,25 @@ class Config:
                     )
                     user_config = new_user_config
 
+        needs_save = user_config != user_config_disk
+        plugin_defaults = copy.deepcopy(system_config)
+        utility.merge_plugins(plugin_defaults)
+        plugins = {plugin["id"]: plugin for plugin in plugin_defaults["plugins"]}
+        for override in user_config.get("plugins", []):
+            plugin = plugins.setdefault(override["id"], {})
+            for key, value in override.items():
+                if key == "settings":
+                    plugin.setdefault("settings", {}).update(value)
+                else:
+                    plugin[key] = value
+
+        resolved_plugins = list(plugins.values())
+        user_config["plugins"] = copy.deepcopy(resolved_plugins)
         utility.merge_plugins(user_config)
 
         cfg = cls(user_config, system_config)
 
-        if user_config != user_config_disk:
+        if needs_save or user_config["plugins"] != resolved_plugins:
             cfg.save()
 
         # if _create_startup_entry finds a broken autostart symlink, it will repair
